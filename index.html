@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Control de Gastos</title>
+
+<style>
+body {
+    font-family: -apple-system, BlinkMacSystemFont, Arial;
+    background: #f1f5f9;
+    margin: 0;
+    padding: 20px;
+}
+h1 { text-align: center; }
+.card {
+    background: white;
+    padding: 16px;
+    border-radius: 14px;
+    margin-bottom: 20px;
+    box-shadow: 0 10px 20px rgba(0,0,0,0.08);
+}
+label {
+    display: block;
+    margin-top: 10px;
+    font-size: 14px;
+}
+input, select {
+    width: 100%;
+    padding: 10px;
+    margin-top: 5px;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    font-size: 16px;
+}
+button {
+    margin-top: 15px;
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 12px;
+    background: #2563eb;
+    color: white;
+    font-size: 16px;
+    font-weight: bold;
+}
+table {
+    width: 100%;
+    margin-top: 10px;
+    border-collapse: collapse;
+}
+td {
+    padding: 6px;
+    border-bottom: 1px solid #e2e8f0;
+}
+.total {
+    font-weight: bold;
+    font-size: 18px;
+    text-align: right;
+    margin-top: 10px;
+}
+canvas {
+    margin-top: 15px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>📊 Control de Gastos Mensuales</h1>
+
+<div class="card">
+    <label>Mes</label>
+    <input type="month" id="mesSeleccionado">
+</div>
+
+<div class="card">
+    <h3>➕ Nuevo gasto</h3>
+
+    <label>Concepto</label>
+    <input id="concepto">
+
+    <label>Monto</label>
+    <input id="monto" type="number" step="0.01">
+
+    <label>Categoría</label>
+    <select id="categoria">
+        <option>Alquiler</option>
+        <option>Comida</option>
+        <option>Servicios</option>
+        <option>Transporte</option>
+        <option>Tarjetas</option>
+        <option>Ocio</option>
+        <option>Otros</option>
+    </select>
+
+    <button id="btnAgregar">Agregar gasto</button>
+</div>
+
+<div class="card">
+    <h3>📋 Gastos del mes</h3>
+    <table id="tablaGastos"></table>
+    <div class="total">Total: $<span id="totalMes">0</span></div>
+</div>
+
+<div class="card">
+    <h3>📊 Gráfico por categoría</h3>
+    <canvas id="graficoTorta"></canvas>
+    <canvas id="graficoBarra"></canvas>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+
+    const btnAgregar = document.getElementById("btnAgregar");
+    const mesInput = document.getElementById("mesSeleccionado");
+
+    let gastos = JSON.parse(localStorage.getItem("gastos")) || [];
+
+    mesInput.value = new Date().toISOString().slice(0,7);
+
+    btnAgregar.addEventListener("click", agregarGasto);
+    mesInput.addEventListener("change", render);
+
+    function agregarGasto() {
+        const concepto = document.getElementById("concepto").value.trim();
+        const monto = Number(document.getElementById("monto").value);
+        const categoria = document.getElementById("categoria").value;
+        const mes = mesInput.value;
+
+        if (!concepto || monto <= 0 || !mes) {
+            alert("Completá todos los datos correctamente");
+            return;
+        }
+
+        gastos.push({ concepto, monto, categoria, mes });
+        localStorage.setItem("gastos", JSON.stringify(gastos));
+
+        document.getElementById("concepto").value = "";
+        document.getElementById("monto").value = "";
+
+        render();
+    }
+
+    let torta, barra;
+
+    function render() {
+        const tabla = document.getElementById("tablaGastos");
+        const totalSpan = document.getElementById("totalMes");
+        tabla.innerHTML = "";
+
+        const mes = mesInput.value;
+        const gastosMes = gastos.filter(g => g.mes === mes);
+
+        let resumen = {};
+        let total = 0;
+
+        gastosMes.forEach(g => {
+            tabla.innerHTML += `
+                <tr>
+                    <td>${g.concepto}</td>
+                    <td>$${g.monto.toFixed(2)}</td>
+                    <td>${g.categoria}</td>
+                </tr>`;
+            resumen[g.categoria] = (resumen[g.categoria] || 0) + g.monto;
+            total += g.monto;
+        });
+
+        totalSpan.textContent = total.toFixed(2);
+
+        const categorias = Object.keys(resumen);
+        const valores = Object.values(resumen);
+
+        if (torta) torta.destroy();
+        if (barra) barra.destroy();
+
+        torta = new Chart(document.getElementById("graficoTorta"), {
+            type: "pie",
+            data: { labels: categorias, datasets: [{ data: valores }] }
+        });
+
+        barra = new Chart(document.getElementById("graficoBarra"), {
+            type: "bar",
+            data: { labels: categorias, datasets: [{ data: valores }] }
+        });
+    }
+
+    /* Chart.js embebido */
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/chart.js";
+    script.onload = render;
+    document.head.appendChild(script);
+});
+</script>
+
+</body>
+</html>
